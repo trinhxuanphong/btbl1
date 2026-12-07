@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bên Kia Bức Tường — Game mô phỏng lịch sử</title>
+<style>
+  :root{
+    --bg:#1a1a1e; --card:#26262c; --text:#e8e6e1; --muted:#9a978f;
+    --accent:#c9a227; --line:#3a3a42; --danger:#b5483d; --safe:#4a7c59;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+    background:var(--bg); color:var(--text);
+    min-height:100vh; display:flex; justify-content:center; padding:16px; line-height:1.6;
+  }
+  #app{width:100%; max-width:720px;}
+
+  /* ===== Màn hình ===== */
+  .screen{display:none; animation:fade .4s ease;}
+  .screen.active{display:block;}
+  @keyframes fade{from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:none;}}
+
+  h1{font-size:1.8rem; color:var(--accent); margin-bottom:.4em;}
+  h2{font-size:1.25rem; color:var(--accent); margin-bottom:.6em;}
+  h3{font-size:1rem; margin-bottom:.3em;}
+  p{margin-bottom:.8em;}
+  .muted{color:var(--muted); font-size:.9rem;}
+  .center{text-align:center;}
+
+  .card{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:14px;}
+
+  /* ===== Nút ===== */
+  .btn{
+    display:block; width:100%; padding:14px 16px; margin-bottom:10px;
+    background:var(--card); color:var(--text); border:1px solid var(--line);
+    border-radius:10px; font-size:1rem; font-family:inherit; text-align:left;
+    cursor:pointer; transition:.2s;
+  }
+  .btn:hover{border-color:var(--accent); background:#2e2e36;}
+  .btn.primary{background:var(--accent); color:#1a1a1e; font-weight:600; text-align:center; border:none;}
+  .btn.primary:hover{background:#dcb63a;}
+  .btn:disabled{opacity:.4; cursor:not-allowed;}
+
+  .iconbtn{background:none; border:1px solid var(--line); color:var(--muted); border-radius:8px; padding:6px 10px; cursor:pointer; font-size:.85rem; font-family:inherit;}
+  .iconbtn:hover{color:var(--text); border-color:var(--accent);}
+
+  .topbar{display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; gap:8px; flex-wrap:wrap;}
+  .chapter-tag{background:var(--card); border:1px solid var(--line); border-radius:20px; padding:4px 12px; font-size:.8rem; color:var(--accent);}
+
+  /* ===== Chỉ số ===== */
+  .stats{display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin:12px 0;}
+  .stat{background:#202026; border-radius:8px; padding:8px 10px; font-size:.8rem;}
+  .stat .bar{height:6px; background:#333; border-radius:3px; margin-top:5px; overflow:hidden;}
+  .stat .fill{height:100%; border-radius:3px; transition:width .5s;}
+  .stat span.val{float:right; color:var(--muted);}
+
+  /* ===== Hộp kiến thức ===== */
+  .knowledge{border-left:3px solid var(--accent); background:#202026; padding:10px 14px; border-radius:0 8px 8px 0; margin:12px 0; font-size:.88rem;}
+  .knowledge strong{color:var(--accent); display:block; margin-bottom:3px; font-size:.78rem; text-transform:uppercase; letter-spacing:.5px;}
+
+  /* ===== Đường đi ===== */
+  .path-btn{text-align:left; padding:18px;}
+  .path-icon{font-size:2rem; margin-bottom:6px;}
+  .tags{display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;}
+  .tag{background:#33333c; border-radius:12px; padding:2px 10px; font-size:.75rem; color:var(--muted);}
+
+  /* ===== Tiến trình ===== */
+  .progress-dots{display:flex; gap:6px; margin-bottom:14px;}
+  .dot{flex:1; height:4px; background:#333; border-radius:2px; transition:.3s;}
+  .dot.done{background:var(--accent);}
+
+  /* ===== Khung góc nhìn ===== */
+  .pov-frame{position:relative; border-radius:12px; overflow:hidden; margin-bottom:14px; border:1px solid var(--line); background:#111;}
+  .pov-frame svg{display:block; width:100%; height:auto;}
+  .pov-caption{position:absolute; left:0; right:0; bottom:0; padding:10px 14px; background:linear-gradient(transparent, rgba(0,0,0,.88)); font-size:.82rem; color:#ddd; font-style:italic;}
+  .pov-tag{position:absolute; top:10px; left:10px; background:rgba(201,162,39,.92); color:#1a1a1e; font-size:.7rem; font-weight:700; padding:3px 10px; border-radius:12px; text-transform:uppercase; letter-spacing:.5px;}
+
+  /* ===== Kết quả lựa chọn ===== */
+  .result-box{border-left:3px solid var(--accent); background:#202026; padding:12px 14px; border-radius:0 8px 8px 0; margin-bottom:12px; font-size:.95rem;}
+  .result-box p{margin:0;}
+  .deltas{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;}
+  .chip{font-size:.75rem; padding:3px 10px; border-radius:12px; font-weight:600;}
+  .chip.up{background:rgba(74,124,89,.25); color:#7dc894;}
+  .chip.down{background:rgba(181,72,61,.25); color:#e08b82;}
+
+  /* ===== Kết cục ===== */
+  .fate-badge{display:inline-block; padding:6px 16px; border-radius:20px; font-size:.85rem; font-weight:700; letter-spacing:.5px; margin-bottom:12px;}
+  .fate-badge.dead{background:var(--danger); color:#fff;}
+  .fate-badge.alive{background:var(--safe); color:#fff;}
+  .fate-badge.escape{background:#4a7bb5; color:#fff;}
+  .ending-title{font-size:1.5rem; color:var(--accent); margin-bottom:.3em;}
+
+  .lesson-item{margin-bottom:14px;}
+  .lesson-item p{font-size:.92rem; margin:0; color:#cfccc5;}
+
+  .questions{padding-left:20px;}
+  .questions li{margin-bottom:10px;}
+
+  .choice-log{font-size:.85rem; color:var(--muted);}
+  .choice-log .pick{color:var(--accent);}
+  .choice-log .row{border-top:1px solid var(--line); padding-top:10px; margin-top:10px;}
+
+  /* ===== Nhập tên ===== */
+  .name-input{
+    width:100%; padding:14px 16px; font-size:1rem; font-family:inherit;
+    background:#202026; color:var(--text); border:1px solid var(--line);
+    border-radius:10px; margin-bottom:12px; outline:none;
+  }
+  .name-input:focus{border-color:var(--accent);}
+  .name-input::placeholder{color:#666;}
+
+  .audio-note{font-size:.75rem; color:var(--muted); margin-top:6px; font-style:italic;}
+
+  @media(max-width:480px){
+    h1{font-size:1.4rem;}
+    .card{padding:16px;}
+    .stats{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ===== MÀN HÌNH MỞ ĐẦU ===== -->
+  <section id="screen-intro" class="screen active">
+    <div class="card center">
+      <div class="path-icon">🧱</div>
+      <h1>Bên Kia Bức Tường</h1>
+      <p class="muted">Mô phỏng lịch sử Berlin 1961 – 1989</p>
+      <p style="margin-top:14px;"><em>“Nếu một buổi sáng thức dậy, bạn thấy một bức tường chắn ngang con phố, bạn sẽ làm gì?”</em></p>
+
+      <div style="margin-top:20px; text-align:left;">
+        <label style="font-size:.9rem; color:var(--muted); display:block; margin-bottom:6px;">Tên của bạn:</label>
+        <input type="text" id="playerName" class="name-input" placeholder="Nhập tên người chơi…" maxlength="30" autocomplete="off">
+      </div>
+
+      <button class="btn primary" style="margin-top:10px;" onclick="startGame()">Bắt đầu</button>
+      <div class="audio-note">🔊 Nhấn "Bắt đầu" để bật nhạc nền. Có thể tắt/bật ở góc trên.</div>
+    </div>
+  </section>
+
+  <!-- ===== CHỌN CON ĐƯỜNG ===== -->
+  <section id="screen-paths" class="screen">
+    <div class="topbar">
+      <span class="chapter-tag" id="greetingTag">Chọn con đường của bạn</span>
+      <button class="iconbtn" id="soundBtn" onclick="toggleSound()">🔊 Âm thanh: Bật</button>
+    </div>
+    <p class="muted" style="margin-bottom:12px;">Ba con người, ba cách sống dưới bức tường. Bạn chọn ai?</p>
+    <div id="pathList"></div>
+  </section>
+
+  <!-- ===== MÀN CHƠI ===== -->
+  <section id="screen-game" class="screen">
+    <div class="topbar">
+      <span class="chapter-tag" id="chapterTag">Chương 1</span>
+      <button class="iconbtn" onclick="toggleSound()" id="soundBtn2">🔊</button>
+    </div>
+    <div class="progress-dots" id="progressDots"></div>
+    <div class="pov-frame">
+      <div class="pov-tag">Góc nhìn của bạn</div>
+      <div id="povSvg"></div>
+      <div class="pov-caption" id="povCaption"></div>
+    </div>
+    <div class="card">
+      <h2 id="chapterTitle"></h2>
+      <p id="chapterText"></p>
+      <div id="statsBox" class="stats"></div>
+      <div id="choiceBox"></div>
+      <div id="knowledgeBox" class="knowledge"></div>
+    </div>
+  </section>
+
+  <!-- ===== KẾT THÚC ===== -->
+  <section id="screen-ending" class="screen">
+    <div class="card center">
+      <div id="fateBadge" class="fate-badge alive">SỐNG SÓT</div>
+      <div class="ending-title" id="endingTitle"></div>
+      <p id="endingCard" style="font-size:1.05rem;"></p>
+      <div id="endingStats" class="stats" style="text-align:left;"></div>
+    </div>
+
+    <div class="card">
+      <h2>Bài học từ Bức tường Berlin</h2>
+      <div id="lessonBox"></div>
+    </div>
+
+    <div class="card">
+      <h2>Bức tường Berlin và Việt Nam</h2>
+      <div id="vietnamBox"></div>
+    </div>
+
+    <div class="card">
+      <h2>Bức tường hôm nay — ở đâu?</h2>
+      <div id="todayBox"></div>
+    </div>
+
+    <div class="card center" style="border-color:var(--accent);">
+      <p style="font-size:1.1rem; font-style:italic; color:var(--accent);" id="finalQuote"></p>
+      <p class="muted" style="margin-top:10px;" id="finalSub"></p>
+    </div>
+
+    <div class="card">
+      <h2>Những lựa chọn của bạn</h2>
+      <div id="logBox" class="choice-log"></div>
+    </div>
+
+    <div class="card">
+      <h2>Câu hỏi mở cho khán phòng</h2>
+      <ol class="questions" id="questionList"></ol>
+    </div>
+
+    <button class="btn primary" onclick="restartGame()">🔄 Chơi lại / Chọn con đường khác</button>
+  </section>
+
+</div>
+
+<script>
+/* =========================================================
+   1. DỮ LIỆU CHỈ SỐ
+   ========================================================= */
+const STAT_META = [
+  {key:'safety',  label:'An toàn',   color:'#4a7c59'},
+  {key:'freedom', label:'Tự do',     color:'#4a7bb5'},
+  {key:'family',  label:'Gia đình',  color:'#b58a4a'},
+  {key:'spirit',  label:'Tinh thần', color:'#9a4ab5'}
+];
+
+const clamp = (v,min,max)=>Math.max(min,Math.min(max,v));
+
+/* =========================================================
+   2. BA CON ĐƯỜNG
+   ========================================================= */
+const PATHS = {
+
+  /* ---------------------------------------------------------
+     NGƯỜI CÔNG NHÂN
+     --------------------------------------------------------- */
+  worker: {
+    id:'worker', icon:'🔧', name:'Người công nhân',
+    desc:'Bạn là công nhân nhà máy ở Đông Berlin. Cuộc sống bình dị, nhưng bức tường chia cắt gia đình bạn.',
+    tags:['Gia đình ly tán','Việc làm ổn định','Lựa chọn an toàn'],
+    start:{safety:60, freedom:30, family:50, spirit:50},
+
+    chapters:[
+      {
+        title:'Chương 1 · Bức tường mọc lên trong đêm',
+        scene:'night-wall',
+        caption:'Bạn đứng bên cửa sổ, nhìn xuống cuối phố. Bức tường đã ở đó, trước cả khi bạn kịp tin là nó có thật.',
+        text:'Ngày 13 tháng 8 năm 1961. Bạn — {name} — tỉnh dậy vì tiếng động ngoài phố. Một hàng rào thép gai đã chạy dọc con đường, lính đứng cách nhau vài mét. Mẹ bạn ở Kreuzberg, chỉ hai mươi phút đi bộ, giờ ở phía bên kia. Cả thành phố vừa bị cắt làm đôi trong một đêm.',
+        knowledge:{
+          t:'Sự thật lịch sử',
+          x:'Rạng sáng 13/8/1961, CHDC Đức phong tỏa biên giới giữa Đông và Tây Berlin. Hàng rào thép gai được dựng trong vài giờ, vài ngày sau là bê tông. Bức tường sau đó dài khoảng 155 km, chia cắt một thành phố và hàng vạn gia đình trong 28 năm.'
+        },
+        choices:[
+          {
+            label:'Đêm nay, thử vượt qua bức tường',
+            effects:{safety:-25, freedom:20, family:15},
+            result:'Bạn lần theo bóng tối đến gần Bernauer Straße. Đèn pha quét ngang, bạn dán người vào tường, nghe rõ tiếng tim mình. Chỉ còn vài mét — rồi bạn quay lại. Đêm đó bạn biết mình can đảm đến đâu, và sợ đến đâu.'
+          },
+          {
+            label:'Viết thư cho mẹ, nhờ người đưa qua',
+            effects:{safety:5, freedom:0, family:-5, spirit:-8},
+            result:'Lá thư đi qua ba đôi tay. Ba tuần sau bạn nhận hồi âm, chỉ vài dòng: “Mẹ vẫn ổn. Đừng làm gì dại dột.” Đó là lần duy nhất trong năm đó bạn nghe được tin của mẹ.'
+          },
+          {
+            label:'Đi làm như thường lệ, không hỏi gì',
+            effects:{safety:12, freedom:-15, family:-10, spirit:0},
+            result:'Trong xưởng, không ai nhắc đến chuyện đêm qua. Máy vẫn kêu, dây chuyền vẫn chạy. Bạn siết chặt con ốc và nuốt lại những gì mình muốn nói.'
+          }
+        ]
+      },
+      {
+        title:'Chương 2 · Người đào hầm',
+        scene:'tunnel',
+        caption:'Hai người đứng dưới tầng hầm, chỉ có một ngọn đèn dầu.',
+        text:'Một năm sau, đồng nghiệp Werner rủ bạn vào một nhóm nhỏ đang đào đường hầm dưới Bernauer Straße. “Mười một người,” anh ta nói. “Cần thêm một người biết cầm xẻng.” Bạn biết rất rõ: nếu bị bắt, mọi thứ sẽ chấm dứt.',
+        knowledge:{
+          t:'Sự thật lịch sử',
+          x:'Đường hầm là một trong những cách vượt biên phổ biến nhất. Trong 28 năm tồn tại của bức tường, khoảng 5.000 người đã vượt qua thành công, nhưng ít nhất 136–200 người thiệt mạng ở khu vực biên giới (con số chính xác đến nay vẫn còn tranh cãi).'
+        },
+        choices:[
+          {
+            label:'Đồng ý. Đêm mai bắt đầu.',
+            effects:{safety:-22, freedom:25, family:0, spirit:12},
+            result:'Bạn đào suốt bốn tháng. Đất lạnh và ẩm, không khí loãng dần. Đêm trước khi thông đường hầm, Stasi tìm ra lối vào. Bạn bị giữ ba ngày, ký một biên bản, rồi bị đuổi khỏi xưởng. Nhưng bạn vẫn còn sống.'
+          },
+          {
+            label:'Từ chối, nhưng giữ kín chuyện',
+            effects:{safety:5, freedom:-5, family:5, spirit:5},
+            result:'Bạn không nói với ai. Sáu tháng sau Werner bị bắt, và bạn không bao giờ biết ai đã chỉ điểm. Bạn vẫn đi làm, vẫn im lặng, và giữ câu chuyện đó trong lòng rất nhiều năm.'
+          },
+          {
+            label:'Báo cho lãnh đạo xưởng',
+            effects:{safety:18, freedom:-22, family:-12, spirit:-18},
+            result:'Bạn được thưởng một suất nghỉ dưỡng ở biển Baltic. Werner biến mất khỏi xưởng. Không ai hỏi, và bạn cũng không dám nhìn vào mắt ai trong nhiều tháng.'
+          }
+        ]
+      },
+      {
+        title:'Chương 3 · Lá thư từ phía bên kia',
+        scene:'window',
+        caption:'Bạn cầm tờ đơn trong tay, ngoài cửa sổ là bức tường đã mười năm tuổi.',
+        text:'Năm 1971, một lá thư từ Hội Chữ thập đỏ đến. Mẹ bạn ốm nặng. Chính quyền cho phép một số trường hợp được sang thăm gia đình — nhưng mỗi lần đi, bạn phải để lại giấy tờ, và có thể không được quay về.',
+        knowledge:{
+          t:'Sự thật lịch sử',
+          x:'Năm 1971, bốn cường quốc ký Hiệp định về Berlin, mở đường cho các thỏa thuận vận chuyển giữa hai miền. Từ đó, một số gia đình được phép thăm nhau — nhưng thủ tục chậm, chỉ tiêu ít, có người chờ hàng năm trời.'
+        },
+        choices:[
+          {
+            label:'Nộp đơn xin thăm mẹ',
+            effects:{safety:-8, freedom:0, family:22, spirit:12},
+            result:'Bạn chờ mười bốn tháng. Ngày được gọi tên, bạn mặc chiếc áo tốt nhất. Qua cửa kiểm soát, mẹ đứng đó, gầy hơn nhiều. Hai người ôm nhau và không ai nói được gì trong vài phút đầu.'
+          },
+          {
+            label:'Từ bỏ. Giữ mẹ trong ký ức.',
+            effects:{safety:10, freedom:0, family:-22, spirit:-12},
+            result:'Bạn không nộp đơn. Mỗi tuần bạn vẫn viết thư, nhưng không còn tin rằng mình sẽ gặp lại. Có những thứ bị bức tường lấy đi mà không cần một tiếng súng.'
+          },
+          {
+            label:'Gửi con trai sang trước, bạn ở lại',
+            effects:{safety:-15, freedom:12, family:18, spirit:8},
+            result:'Con trai bạn mười sáu tuổi, sang thăm bà rồi không trở lại. Bạn biết trước điều đó sẽ xảy ra. Ba năm sau, bạn nhận được ảnh nó đứng trước một cửa hàng ở Kreuzberg, cười rất tươi.'
+          }
+        ]
+      },
+      {
+        title:'Chương 4 · Đêm 9 tháng 11 năm 1989',
+        scene:'crowd',
+        caption:'Phía cuối phố, ánh đèn và tiếng hò reo. Bức tường trông thấp hơn mọi năm.',
+        text:'Tin tức lan nhanh hơn cả tiếng máy. Một quan chức vừa đọc trên truyền hình rằng người dân có thể ra nước ngoài. Đám đông bắt đầu kéo về phía trạm kiểm soát Bornholmer Straße. Bạn đứng trước cửa nhà, chiếc áo khoác trên tay.',
+        knowledge:{
+          t:'Sự thật lịch sử',
+          x:'Tối 9/11/1989, phát ngôn viên Günter Schabowski đọc quy định đi lại mới và khi được hỏi đã nói “có hiệu lực ngay lập tức”. Hàng vạn người đổ về các trạm kiểm soát; lính gác cuối cùng đã mở cửa. Bức tường sụp đổ ngay trong đêm đó.'
+        },
+        choices:[
+          {
+            label:'Chạy ra đường. Hòa vào đám đông.',
+            effects:{safety:-8, freedom:26, family:20, spirit:15},
+            result:'Bạn bị đám đông cuốn đi. Có người đưa bạn một cây búa và chỉ vào bức tường. Bạn đập ba nhát, không trúng gì, nhưng ai xung quanh cũng cười. Sáng hôm sau mẹ bạn gọi điện — cuộc gọi đầu tiên sau hai mươi tám năm.'
+          },
+          {
+            label:'Đi bộ đến trạm kiểm soát, xếp hàng như bao người',
+            effects:{safety:6, freedom:18, family:16, spirit:0},
+            result:'Bạn xếp hàng gần hai tiếng. Người lính chỉ nhìn hộ chiếu, không nói gì, rồi vẫy tay. Ở phía bên kia, có người trao cho bạn một bông hoa — như người ta vẫn làm với những người vừa bước qua cửa.'
+          },
+          {
+            label:'Đứng nhìn từ cửa sổ. Ngày mai cũng được.',
+            effects:{safety:12, freedom:-12, family:-15, spirit:-10},
+            result:'Bạn đứng nhìn rất lâu. Đến sáng, bức tường vẫn đó nhưng không còn ai canh gác. Bạn đi bộ sang phía bên kia một mình, chậm rãi. Mẹ đã mất từ năm 1979. Bức tường không còn giữ được gì nữa.'
+          }
+        ]
+      }
+    ],
+
+    endings:[
+      {
+        cond:s=>s.safety<=0, badge:'THIỆT MẠNG', cls:'dead',
+        title:'Một cái chết không ai nhắc đến',
+        card:'Bạn không bao giờ nhìn thấy phía bên kia bức tường. Tên bạn nằm trong một tập hồ sơ, rồi trong một danh sách mà không ai muốn đọc thành tiếng. Nhưng mẹ bạn vẫn chờ thư mỗi tuần, trong nhiều năm.',
+        quote:'Cái chết lớn nhất mà một bức tường gây ra, là cái chết của những người không ai nhớ tên.'
+      },
+      {
+        cond:s=>s.family>=75, badge:'ĐOÀN TỤ', cls:'alive',
+        title:'Bên kia bức tường, có mẹ',
+        card:'Bạn giữ được sợi dây mỏng nhất xuyên qua hai mươi tám năm. Ngày bức tường mở, bạn là một trong những người đầu tiên bước sang. Mẹ bạn không nhận ra bạn ngay — nhưng bà gọi đúng tên bạn.',
+        quote:'Không bức tường nào đủ dài để cắt đứt một sợi chỉ.'
+      },
+      {
+        cond:s=>s.freedom>=75, badge:'TỰ DO', cls:'escape',
+        title:'Người đã đi qua',
+        card:'Bạn đánh đổi rất nhiều để đứng được ở phía bên kia. Bạn có tự do, có một căn hộ nhỏ, có công việc. Nhưng mỗi lần nghe tiếng Đức, bạn vẫn quay lại nhìn — như thể có ai vừa gọi tên mình từ phía bên kia.',
+        quote:'Tự do không phải là không còn bức tường. Tự do là được chọn đi về phía nào.'
+      },
+      {
+        cond:()=>true, badge:'SỐNG SÓT', cls:'alive',
+        title:'Người ở lại',
+        card:'Bạn sống qua hai mươi tám năm ấy bằng những thói quen nhỏ: không nói to, không hỏi nhiều, không đứng quá lâu ở một chỗ. Bạn vẫn còn sống. Nhưng có một phần con người bạn đã bị giữ lại phía sau bức tường.',
+        quote:'Sống sót đôi khi cũng là một dạng mất mát — nhưng là dạng mất mát người ta có thể kể lại.'
+      }
+    ],
+
+    lesson:[
+      {h:'Chính trị bắt đầu từ bữa ăn', p:'Bức tường Berlin không chỉ là chuyện của các hội nghị thượng đỉnh. Nó đi vào bữa sáng, vào lá thư, vào giấy khai sinh của một đứa trẻ. Chính trị lớn luôn được đo bằng những thứ rất nhỏ.'},
+      {h:'Im lặng không phải là trung lập', p:'Trong hệ thống giám sát, sự im lặng của số đông là điều kiện để hệ thống vận hành. Người công nhân trong câu chuyện này không làm gì sai — nhưng chính những người “không làm gì” đã giữ bức tường đứng vững lâu hơn cần thiết.'},
+      {h:'Bức tường không chỉ bằng bê tông', p:'Có những bức tường được dựng bằng sợi dây thép, và có những bức tường được dựng bằng nỗi sợ. Loại thứ hai khó thấy hơn, nhưng thường khó phá hơn.'}
+    ]
+  },
+
+  /* ---------------------------------------------------------
+     SINH VIÊN
+     --------------------------------------------------------- */
+  student: {
+    id:'student', icon:'📚', name:'Sinh viên',
+    desc:'Bạn là sinh viên đại học Humboldt. Bạn khao khát tự do, nhưng mỗi lựa chọn đều có giá của nó.',
+    tags:['Khao khát tự do','Hoạt động ngầm','Rủi ro cao'],
+    start:{safety:50, freedom:50, family:50, spirit:60},
+
+    chapters:[
+      {
+        title:'Chương 1 · Truyền đơn',
+        scene:'night-wall',
+        caption:'Bạn đứng trong sân trường, xấp giấy trong túi áo khoác.',
+        text:'Bạn là {name}, sinh viên triết học tại Đại học Humboldt. Mùa thu năm 1967, người bạn cùng phòng đưa bạn một xấp giấy: những bài thơ bị cấm, in bằng giấy than, còn ấm. “Tối nay,” cậu ấy nói, “trước cổng trường.”',
+        knowledge:{
+          t:'Sự thật lịch sử',
+          x:'Bộ An ninh Quốc gia CHDC Đức (Stasi) duy trì một mạng lưới người cung cấp tin khổng lồ. Đến năm 1989, ước tính cứ 6,5 công dân thì có một người có quan hệ hợp tác ở mức nào đó với cơ quan này. Trường đại học là một trong những nơi bị giám sát chặt nhất.'
+        },
+        choices:[
+          {
+            label:'Phát truyền đơn cùng bạn',
+            effects:{safety:-20, freedom:25, spirit:15},
+            result:'Bạn phát ra bốn mươi bảy tờ. Hôm sau, hai người mặc áo khoác dài đứng trước cửa lớp và ghi lại vài cái tên. Tên bạn chưa có trong danh sách — nhưng bạn biết đó chỉ là may mắn.'
+          },
+          {
+            label:'Chỉ đứng nhìn từ xa',
+            effects:{safety:5, freedom:-6, spirit:-6},
+            result:'Bạn đứng bên kia đường, nhìn họ bị dẫn đi. Một tuần sau, người bạn thân nhất bị đuổi học. Bạn vẫn tiếp tục đến lớp, chỗ ngồi bên cạnh trống rất lâu.'
+          },
+          {
+            label:'Đi về, không nhìn lại',
+            effects:{safety:12, freedom:-15, spirit:-12},
+            result:'Đêm đó bạn đọc hết những bài thơ ấy. Bạn học thuộc, rồi đốt giấy. Có những tự do chỉ có thể giữ trong đầu.'
+          }
+        ]
+      },
+      {
+        title:'Chương 2 · Mùa xuân Praha',
+        scene:'factory',
+        caption:'Chữ trên bảng chưa được xóa. Cả lớp im lặng.',
+        text:'1968. Xe tăng tiến vào Praha. Trong giờ học, giáo sư giảng về “chủ nghĩa quốc tế xã hội chủ nghĩa”, giọng đều đều như không có gì xảy ra. Có người cúi đầu, có người nhìn ra cửa sổ. Bạn cầm bút.',
+        knowledge:{
+          t:'Sự thật lịch sử',
+          x:'Tháng 8/1968, quân đội khối Warsaw tiến vào Tiệp Khắc, chấm dứt “Mùa xuân Praha”. CHDC Đức tham gia chiến dịch này. Với nhiều người trẻ ở Đông Âu, đó là khoảnh khắc vỡ mộng với lý tưởng mà họ từng tin.'
+        },
+        choices:[
+          {
+            label:'Đứng lên phát biểu phản đối',
+            effects:{safety:-25, freedom:22, spirit:20},
+            result:'Bạn nói xong câu cuối, cả giảng đường im đến mức nghe được tiếng lò sưởi. Ba ngày sau bạn bị gọi lên làm việc. Hồ sơ của bạn dày thêm một trang. Nhưng từ hôm đó, có sáu người bạn bắt đầu bắt chuyện với bạn.'
+          },
+          {
+            label:'Viết một bài báo không ký tên',
+            effects:{safety:-10, freedom:12, spirit:15},
+            result:'Bài viết được chép tay thành mười mấy bản, truyền nhau trong các phòng ký túc xá. Không ai biết là của bạn. Đôi khi, một giọng nói vô danh lại đi được xa hơn.'
+          },
+          {
+            label:'Cúi xuống, ghi chép tiếp',
+            effects:{safety:10, freedom:-12, spirit:-10},
+            result:'Bạn chép lại từng câu của giáo sư. Trang vở rất ngay ngắn. Nhiều năm sau bạn mở lại trang ấy, và chỉ còn nhớ rằng khi đó tay mình đang run.'
+          }
+        ]
+      },
+      {
+        title:'Chương 3 · Cuộc hẹn lúc 6 giờ sáng',
+        scene:'checkpoint',
+        caption:'Quán cà phê vắng. Ngoài cửa sổ, một chiếc xe đen đỗ ở góc phố.',
+        text:'1975. Một người đàn ông tự giới thiệu là “cán bộ phụ trách vấn đề sinh viên” mời bạn uống cà phê. Ông ta biết tên bạn bè bạn, biết bạn đọc gì, biết bạn từng ở Praha. “Chúng tôi cần những người hiểu biết,” ông ta nói. “Và chúng tôi biết ơn những người hợp tác.”',
+        knowledge:{
+          t:'Sự thật lịch sử',
+          x:'Stasi lưu giữ hàng triệu hồ sơ cá nhân. Nhiều người cung cấp tin không phải vì ác ý, mà vì sợ hãi, vì áp lực, hay vì một chút ưu đãi nhỏ. Sau 1989, các hồ sơ được mở, và nhiều gia đình đã tan vỡ vì những gì ghi trong đó.'
+        },
+        choices:[
+          {
+            label:'Từ chối thẳng thừng',
+            effects:{safety:-25, freedom:12, spirit:22},
+            result:'Bạn đứng dậy và bước ra. Bạn mất học bổng, và mất cả công việc sau khi tốt nghiệp. Nhưng trong nhiều năm, bạn vẫn ngủ được mỗi đêm.'
+          },
+          {
+            label:'Giả vờ hợp tác, chỉ đưa tin vô hại',
+            effects:{safety:6, freedom:6, spirit:-12},
+            result:'Bạn ký giấy, báo cáo những chuyện ai cũng biết. Việc đó an toàn hơn bạn tưởng — và cũng bẩn hơn bạn tưởng. Bạn tự nhủ rằng mình đang bảo vệ bạn bè.'
+          },
+          {
+            label:'Trở thành người cung cấp tin thật sự',
+            effects:{safety:20, freedom:-25, spirit:-28, family:-10},
+            result:'Bạn nhận tiền, nhận ưu đãi, và nhận cả những cuộc gọi lúc nửa đêm. Nhiều năm sau, khi hồ sơ được mở, tên bạn nằm trong đó. Vài người bạn cũ không còn nhìn bạn.'
+          }
+        ]
+      },
+      {
+        title:'Chương 4 · Bức tường mở',
+        scene:'crowd',
+        caption:'Ngoài cửa sổ, tiếng bước chân mỗi lúc một nhiều.',
+        text:'9 tháng 11 năm 1989. Bạn thấy trên truyền hình buổi họp báo ấy. Dưới nhà, hàng xóm đã bắt đầu đổ ra đường. Trên bàn bạn là một bài luận còn dang dở — về khái niệm “tự do”. Bạn bật cười, đặt bút xuống.',
+        knowledge:{
+          t:'Sự thật lịch sử',
+          x:'Sau đêm 9/11/1989, bức tường không bị phá ngay lập tức. Trước hết nó được mở, rồi trong nhiều tháng sau đó người dân hai bên cùng đập từng mảng. Ngày 3/10/1990, nước Đức thống nhất.'
+        },
+        choices:[
+          {
+            label:'Chạy xuống đường, cùng đám đông',
+            effects:{safety:-8, freedom:28, spirit:18, family:10},
+            result:'Bạn được đẩy lên đứng trên đỉnh tường, dưới chân là ánh đèn của cả hai phía. Một người lạ đưa bạn một chai bia, hai người chạm nhẹ, không ai nói gì. Bạn biết rằng những gì mình viết từ nay sẽ khác đi.'
+          },
+          {
+            label:'Ở lại, viết lại tất cả những gì đã xảy ra',
+            effects:{safety:5, freedom:15, spirit:25},
+            result:'Bạn viết suốt đêm. Đến sáng, bạn nhận ra mình đang viết ra tất cả những điều bao năm không dám nói. Bài viết sau đó được in trên một tờ báo nhỏ mùa đông năm ấy, với tên thật của bạn.'
+          },
+          {
+            label:'Đến trạm kiểm soát, tìm người bạn cũ',
+            effects:{safety:0, freedom:18, family:22, spirit:12},
+            result:'Bạn đi trong dòng người suốt hai tiếng, cuối cùng tìm thấy cậu ấy ở Bornholmer Straße. Cậu ấy gầy đi nhiều, tóc đã bạc. Hai người đứng giữa đám đông, không ai mở lời trước.'
+          }
+        ]
+      }
+    ],
+
+    endings:[
+      {
+        cond:s=>s.safety<=0, badge:'THIỆT MẠNG', cls:'dead',
+        title:'Một cái tên trong hồ sơ',
+        card:'Bạn tin rằng sự thật phải được nói ra, và bạn đã nói. Nhưng hệ thống ấy không cần tranh luận với bạn — nó chỉ cần bạn biến mất khỏi lớp học, khỏi danh sách, khỏi những cuộc trò chuyện. Nhiều năm sau, người ta tìm thấy tên bạn trong một tập hồ sơ dày.',
+        quote:'Có những bức tường không cần bê tông. Chỉ cần một dấu chấm hết trong hồ sơ.'
+      },
+      {
+        cond:s=>s.spirit>=72 && s.freedom>=68, badge:'TỰ DO', cls:'escape',
+        title:'Người viết lại ký ức',
+        card:'Bạn sống đủ lâu để thấy bức tường đổ, và viết đủ nhiều để nó không bị lãng quên. Những gì bạn ghi lại trở thành một phần ký ức của cả một thế hệ — không phải vì bạn nổi tiếng, mà vì bạn đã không im lặng.',
+        quote:'Lịch sử không chỉ được viết bởi người chiến thắng. Nó còn được viết bởi người đã ở đó và không quay mặt đi.'
+      },
+      {
+        cond:s=>s.freedom>=70, badge:'RA NGOÀI', cls:'escape',
+        title:'Thoát khỏi vùng im lặng',
+        card:'Bạn ra được phía bên kia, mang theo một va-li và vài cuốn sách chép tay. Bạn có tự do, nhưng mỗi lần đọc tin về Berlin, bạn lại nhớ tới những người còn ở lại — những người không có lựa chọn thứ hai.',
+        quote:'Đi được là một may mắn. Nhớ về người ở lại là một bổn phận.'
+      },
+      {
+        cond:()=>true, badge:'SỐNG SÓT', cls:'alive',
+        title:'Người học được cách nhớ',
+        card:'Bạn không thành anh hùng, cũng không thành kẻ phản bội. Bạn là một sinh viên đã cố gắng sống cho tử tế trong một hệ thống không cho phép điều đó. Bức tường đổ, và bạn vẫn còn đó, với rất nhiều điều chưa kịp nói.',
+        quote:'Đôi khi can đảm chỉ là: không quên, dù mọi thứ xung quanh bảo bạn nên quên.'
+      }
+    ],
+
+    lesson:[
+      {h:'Tri thức là một hành động chính trị', p:'Trong một chế độ kiểm soát thông tin, việc đọc một cuốn sách hay chép lại một bài thơ cũng có thể bị coi là chống đối. Kiến thức không bao giờ hoàn toàn “trung lập” — câu hỏi chỉ là ai được phép biết điều gì.'},
+      {h:'Cái giá của sự thỏa hiệp', p:'Hợp tác nhỏ giọt với hệ thống không khiến bạn thành ác nhân ngay lập tức. Nhưng mỗi lần như vậy, một chút gì đó bị mài mòn. Câu hỏi khó nhất không phải “tôi có thể làm gì?” mà là “tôi còn giữ được bao nhiêu phần mình?”'},
+      {h:'Ký ức cần người viết', p:'Sau khi bức tường đổ, điều quan trọng nhất là ghi lại những gì đã xảy ra — trước khi nó bị làm mờ bởi thời gian và bởi những câu chuyện tiện lợi hơn.'}
+    ]
+  },
+
+  /* ---------------------------------------------------------
+     NGHỆ SĨ
+     --------------------------------------------------------- */
+  artist: {
+    id:'artist', icon:'🎨', name:'Nghệ sĩ',
+    desc:'Bạn là họa sĩ ở Kreuzberg. Bạn dùng nghệ thuật để phản kháng và ghi lại ký ức về bức tường.',
+    tags:['Sáng tạo','Phản kháng mềm','Ký ức'],
+    start:{safety:55, freedom:55, family:45, spirit:65},
+
+    chapters:[
+      {
+        title:'Chương 1 · Bức tường là một mặt phẳng',
+        scene:'art',
+        caption:'Bê tông còn chưa khô, mặt tường ráp và lạnh — như một tờ giấy đang chờ ai đó.',
+        text:'Năm 1961, bạn — {name} — hai mươi bảy tuổi, sống ở tầng trên cùng một ngôi nhà cũ tại Kreuzberg. Trước cửa sổ từng là cả một con phố; giờ là một khối bê tông vừa đổ. Bạn cầm cọ, đứng rất lâu. Rồi bạn nghĩ: nếu nó đã chắn mất ánh sáng, thì ít nhất nó cũng có thể được vẽ lên.',
+        knowledge:{
+          t:'Sự thật lịch sử',
+          x:'Mặt phía tây của bức tường hướng về Tây Berlin nên người dân có thể tự do vẽ lên. Mặt phía đông bị canh gác nghiêm ngặt, ai đến gần đều bị cảnh cáo, thậm chí bị bắn. “Hai mặt của một bức tường” trở thành một trong những ẩn dụ mạnh nhất của Chiến tranh Lạnh.'
+        },
+        choices:[
+          {
+            label:'Trèo xuống, vẽ ngay lên mặt tường',
+            effects:{safety:-18, freedom:22, spirit:20},
+            result:'Bạn vẽ một cánh cửa. Không lớn, nhưng rất kỹ, đến cả bóng đổ của tay nắm. Hôm sau, cánh cửa bị xóa. Hôm sau nữa, bạn vẽ một cánh cửa khác bên cạnh.'
+          },
+          {
+            label:'Vẽ lại bức tường từ cửa sổ',
+            effects:{safety:8, freedom:8, spirit:14},
+            result:'Bạn vẽ ba mươi bảy lần cùng một mặt tường, mỗi lần một thứ ánh sáng khác nhau. Nhiều năm sau, những bức ấy trở thành một trong những ghi chép trung thực nhất về thời kỳ đó.'
+          },
+          {
+            label:'Cất bút, tìm việc khác để sống',
+            effects:{safety:12, freedom:-14, spirit:-16},
+            result:'Bạn xin vào làm ở một nhà in. Cọ vẽ được cất vào ngăn kéo, và ngăn kéo ấy rất lâu sau mới được mở lại.'
+          }
+        ]
+      },
+      {
+        title:'Chương 2 · Bức tranh bị gỡ',
+        scene:'window',
+        caption:'Trên bức tường trắng của phòng tranh, còn lại ba ô vuông nhạt màu hơn.',
+        text:'1973. Bạn mở một cuộc triển lãm nhỏ ở Đông Berlin. Ngày thứ hai, ba bức bị gỡ xuống với lý do “chủ nghĩa hình thức”. Một cán bộ văn hóa gợi ý bạn nên chuyển sang vẽ “cảnh lao động xây dựng chủ nghĩa xã hội”.',
+        knowledge:{
+          t:'Sự thật lịch sử',
+          x:'Ở CHDC Đức, nghệ thuật chịu sự kiểm duyệt ý thức hệ chặt chẽ. “Chủ nghĩa hình thức” là nhãn thường dùng để chỉ những tác phẩm không phục vụ chủ nghĩa hiện thực xã hội chủ nghĩa. Nhiều nghệ sĩ vì thế chuyển sang hoạt động ngầm hoặc rời khỏi đất nước.'
+        },
+        choices:[
+          {
+            label:'Treo lại ba bức tranh đó ở một nơi khác',
+            effects:{safety:-20, freedom:20, spirit:22},
+            result:'Trong một tầng hầm, hơn hai mươi người đến xem. Không đèn sân khấu, không nhãn tên. Có người xem xong đã khóc. Bạn hiểu ra: tranh không biến mất, nó chỉ chuyển sang một nơi nhỏ hơn.'
+          },
+          {
+            label:'Nhận lời, vẽ theo đơn đặt hàng',
+            effects:{safety:15, freedom:-18, spirit:-20},
+            result:'Bạn vẽ công nhân luyện thép, vẽ cánh đồng mùa gặt. Về kỹ thuật thì không chê vào đâu được. Ngày khai mạc, viên cán bộ vỗ vai bạn. Về nhà, bạn rửa tay rất lâu.'
+          },
+          {
+            label:'Xin giấy phép rời Đông Đức',
+            effects:{safety:-15, freedom:15, family:-10, spirit:10},
+            result:'Đơn bị từ chối ba lần. Lần thứ tư, bạn có visa sang Tây Đức. Bạn mang theo sáu bức tranh và một cuốn sổ ký họa, để lại phía sau gần như tất cả.'
+          }
+        ]
+      },
+      {
+        title:'Chương 3 · Mặt tường phía Đông',
+        scene:'art',
+        caption:'Giàn giáo dựng đến nửa chừng. Bức tường kéo dài trước mặt như một dòng sông xám không có điểm dừng.',
+        text:'1986. Bạn đã có chút tiếng tăm ở Tây Berlin. Có người đặt bạn vẽ một bức bích họa dài mười mét trên mặt tây của bức tường. Nhưng bạn cứ nghĩ về mặt còn lại — mặt không ai nhìn thấy, và cũng không ai dám đến gần.',
+        knowledge:{
+          t:'Sự thật lịch sử',
+          x:'Thập niên 1980, mặt tây của bức tường dần trở thành phòng tranh ngoài trời lớn nhất thế giới. Sau 1989, một đoạn tường được giữ lại thành East Side Gallery — nơi hơn 100 họa sĩ từ nhiều nước vẽ lên, như một tượng đài của tự do.'
+        },
+        choices:[
+          {
+            label:'Vẽ về những người ở phía bên kia',
+            effects:{safety:2, freedom:18, family:12, spirit:24},
+            result:'Bạn vẽ rất nhiều người, tất cả đều quay lưng lại với người xem, hướng mặt về phía đông. Không ai biết họ trông thế nào, vì họ chưa bao giờ được phép quay lại. Bức tranh ấy còn đến ngày nay.'
+          },
+          {
+            label:'Vẽ thẳng vào chính trị, không né tránh',
+            effects:{safety:-12, freedom:22, spirit:18},
+            result:'Tranh của bạn được chụp ảnh, in trên báo Tây Đức. Phía Đông, có người liều mình đến xem. Bạn nhận được một lá thư không ký tên: “Cảm ơn. Tôi đã thấy nó.”'
+          },
+          {
+            label:'Từ chối. Không muốn bức tường đẹp hơn.',
+            effects:{safety:10, freedom:-10, spirit:-8},
+            result:'Bạn nói: “Tôi không muốn làm nó dễ nhìn hơn.” Bức tường vẫn xám, và bạn vẫn giữ được sự thật của riêng mình.'
+          }
+        ]
+      },
+      {
+        title:'Chương 4 · Khi bức tường thành vật liệu',
+        scene:'crowd',
+        caption:'Dưới chân tường toàn đá vụn. Trong không khí có bụi và tiếng cười.',
+        text:'Tháng 11 năm 1989. Người ta mang theo búa, đục, tua-vít và kéo đến bên tường. Có người nhặt mảnh vỡ, có người bán tại chỗ. Bạn cũng đứng đó, trong tay cầm một cây bút.',
+        knowledge:{
+          t:'Sự thật lịch sử',
+          x:'Sau khi bức tường đổ, những mảnh bê tông được bán như đồ kỷ niệm khắp thế giới. Đến nay, các mảnh tường vẫn được lưu giữ trong bảo tàng, trường học và gia đình — như một lời nhắc rằng lịch sử có thể bị phá vỡ, nhưng không nên bị lãng quên.'
+        },
+        choices:[
+          {
+            label:'Nhặt một mảnh, vẽ lên đó',
+            effects:{safety:5, freedom:16, spirit:25},
+            result:'Bạn nhặt một mảnh bê tông to bằng bàn tay, vẽ lên đó một ô cửa sổ rất nhỏ. Nhiều năm sau, mảnh đá ấy vẫn nằm trên bàn làm việc của bạn. Có những lúc, bạn nhìn qua ô cửa sổ đã vẽ ấy rất lâu.'
+          },
+          {
+            label:'Ngồi xuống, vẽ toàn cảnh đám đông',
+            effects:{safety:0, freedom:20, spirit:22, family:8},
+            result:'Bạn vẽ suốt bốn tiếng, tay lạnh cứng. Trong tranh có người già, trẻ con, lính gác, người say. Đó là bức tranh hay nhất trong đời bạn, vì tất cả những người trong đó đều đang cười.'
+          },
+          {
+            label:'Đứng dậy, đi bộ sang phía bên kia',
+            effects:{safety:-5, freedom:22, family:18, spirit:12},
+            result:'Bạn không mang theo bút. Bạn chỉ bước sang, đi vào giữa những người ấy. Lần đầu tiên, bạn không cần vẽ ra một thứ gì đó để chứng minh rằng nó đã từng tồn tại.'
+          }
+        ]
+      }
+    ],
+
+    endings:[
+      {
+        cond:s=>s.safety<=0, badge:'THIỆT MẠNG', cls:'dead',
+        title:'Bức tranh cuối cùng',
+        card:'Bạn vẽ cho đến phút cuối. Bức tranh dở dang ấy không ai hoàn thành thay bạn. Nhiều năm sau, người ta tìm thấy nó trong một căn hộ nhỏ ở Kreuzberg, phủ bụi, vẫn còn đặt trên giá vẽ.',
+        quote:'Có những bức tranh không cần người xem. Chúng chỉ cần được vẽ ra.'
+      },
+      {
+        cond:s=>s.spirit>=78, badge:'KÝ ỨC', cls:'alive',
+        title:'Ký ức trên bê tông',
+        card:'Bạn sống đủ lâu để thấy bức tường mình từng vẽ trở thành di tích. Người ta đến chụp ảnh bên cạnh những bức tranh của bạn, như chụp ảnh bên một nhân chứng. Bạn không thích điều đó lắm — nhưng bạn hiểu vì sao nó cần thiết.',
+        quote:'Bê tông có thể bị đập vỡ. Những gì được vẽ lên nó thì ở lại lâu hơn.'
+      },
+      {
+        cond:s=>s.freedom>=72, badge:'TỰ DO', cls:'escape',
+        title:'Người vẽ tự do',
+        card:'Bạn có tự do, có phòng tranh, có người xem. Nhưng trong mỗi bức tranh lớn, vẫn luôn có một khoảng trống nhỏ ở góc — chỗ mà bạn không bao giờ vẽ vào, vì ở đó từng có một bức tường.',
+        quote:'Tự do là khi bạn được vẽ bất cứ thứ gì. Trưởng thành là khi bạn biết mình phải vẽ cái gì.'
+      },
+      {
+        cond:()=>true, badge:'SỐNG SÓT', cls:'alive',
+        title:'Người vẫn cầm bút',
+        card:'Bạn không thành huyền thoại, không thành tượng đài. Bạn chỉ là một họa sĩ đã ở lại, đã vẽ, và đã không ngừng nhìn. Thế cũng đủ để bức tường không hoàn toàn vô hình.',
+        quote:'Người ta không phá bức tường bằng bút vẽ. Nhưng người ta phá nó trong đầu trước tiên.'
+      }
+    ],
+
+    lesson:[
+      {h:'Nghệ thuật là ký ức tập thể', p:'Một bức ảnh, một bức tranh có thể sống lâu hơn cả một chế độ. Khi giấy tờ bị tiêu hủy và nhân chứng qua đời, hình ảnh vẫn còn đó để nói rằng: chuyện này đã thực sự xảy ra.'},
+      {h:'Cái đẹp không thay thế sự thật', p:'Làm cho một bức tường trở nên “đẹp” có thể vô tình làm người ta quên đi bản chất của nó. Nghệ thuật phản kháng không phải là trang trí cho bất công, mà là làm cho bất công trở nên không thể bị bỏ qua.'},
+      {h:'Bức tường trở thành vật liệu', p:'Sau khi đổ, bức tường không biến mất — nó trở thành mảnh vỡ, thành bảo tàng, thành ký ức. Đó là cách con người biến một vết thương thành một lời nhắc.'}
+    ]
+  }
+};
+
+/* =========================================================
+   3. NỘI DUNG DÙNG CHUNG
+   ========================================================= */
+const SHARED = {
+  vietnam:[
+    {h:'Việt Nam cũng từng bị chia cắt', p:'Sau Hiệp định Genève năm 1954, Việt Nam tạm thời chia thành hai miền tại vĩ tuyến 17, dự kiến sẽ thống nhất bằng tổng tuyển cử sau hai năm. Cuộc tổng tuyển cử đó đã không diễn ra, và đất nước chia cắt hơn hai mươi năm.'},
+    {h:'Những gia đình ở hai bờ', p:'Không có bức tường bê tông nào ở vĩ tuyến 17, nhưng với hàng vạn gia đình, ranh giới ấy vẫn là một bức tường thật. Nhiều người chờ đợi hàng chục năm để gặp lại cha mẹ, anh em, con cái của mình.'},
+    {h:'30 tháng 4 năm 1975 và 2 tháng 7 năm 1976', p:'Chiến tranh kết thúc ngày 30/4/1975. Ngày 2/7/1976, nước Việt Nam thống nhất về mặt nhà nước. Nhưng với nhiều gia đình, việc “hàn gắn” những chia cắt tinh thần còn kéo dài lâu hơn thế rất nhiều.'},
+    {h:'Hòa giải là một quá trình, không phải một sự kiện', p:'Cũng như ở Berlin, việc phá bỏ một đường biên giới chỉ là bước đầu. Điều khó hơn là chữa lành những định kiến, nỗi sợ và sự im lặng đã tích tụ trong nhiều thập kỷ.'}
+  ],
+
+  today:[
+    {h:'Những bức tường biên giới còn tồn tại', p:'Ngày nay vẫn có những bức tường và hàng rào biên giới được xây dựng giữa các quốc gia hoặc vùng lãnh thổ. Mỗi bức tường đều có một câu chuyện chính trị riêng — và một danh sách dài những người trả giá.'},
+    {h:'Bức tường vô hình', p:'Thuật toán mạng xã hội có thể tạo ra những “buồng dội tiếng” — nơi bạn chỉ gặp những ý kiến giống mình. Đó cũng là một dạng tường: nó không chặn bước chân bạn, nhưng chặn tầm nhìn của bạn.'},
+    {h:'Bức tường trong mỗi chúng ta', p:'Định kiến vùng miền, thành kiến giai cấp, phân biệt ngoại hình — những bức tường này không cần cấp phép xây dựng, nhưng đứng vững hơn nhiều công trình bê tông.'},
+    {h:'Và những bức tường đã đổ', p:'Bức tường Berlin là bằng chứng rằng những thứ trông như vĩnh cửu hóa ra có thể sụp đổ trong một đêm. Điều đó không có nghĩa là mọi bức tường sẽ đổ — nhưng nó có nghĩa là chúng ta không nên coi chúng là bất biến.'}
+  ],
+
+  questions:[
+    'Nếu bạn sống ở Berlin năm 1961, bạn nghĩ mình sẽ chọn con đường nào? Vì sao?',
+    'Một bức tường có thể chia cắt một thành phố. Nó có thể chia cắt một gia đình không? Bằng cách nào?',
+    'Sự im lặng trước một điều bất công có phải là một lựa chọn trung lập?',
+    'Theo bạn, điều gì thực sự khiến một bức tường cuối cùng phải đổ: sức mạnh quân sự, kinh tế, hay số đông người dân bước ra đường?',
+    'Ngày hôm nay, bức tường nào đang tồn tại mà chúng ta ít để ý nhất? Bạn có đang đứng ở phía nào của nó không?'
+  ]
+};
+
+/* =========================================================
+   4. TRẠNG THÁI GAME
+   ========================================================= */
+let G = null;
+let sceneCounter = 0;
+
+/* =========================================================
+   5. ÂM THANH (Web Audio — không cần file ngoài)
+   ========================================================= */
+let audioCtx = null, masterGain = null, soundOn = false;
+
+function initAudio(){
+  if(audioCtx) return;
+  try{
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return;
+    audioCtx = new AC();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0;
+    masterGain.connect(audioCtx.destination);
+
+    const freqs = [55, 82.41, 110, 164.81];
+    freqs.forEach((f, i) => {
+      const osc = audioCtx.createOscillator();
+      osc.type = (i % 2) ? 'triangle' : 'sine';
+      osc.frequency.value = f;
+
+      const g = audioCtx.createGain();
+      g.gain.value = 0.22 / (i + 1);
+
+      const lfo = audioCtx.createOscillator();
+      lfo.frequency.value = 0.05 + i * 0.013;
+      const lfoGain = audioCtx.createGain();
+      lfoGain.gain.value = 0.07 / (i + 1);
+      lfo.connect(lfoGain);
+      lfoGain.connect(g.gain);
+      lfo.start();
+
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start();
+    });
+  }catch(e){ /* trình duyệt không hỗ trợ — bỏ qua */ }
+}
+
+function toggleSound(){
+  initAudio();
+  if(!audioCtx) return;
+  if(audioCtx.state === 'suspended') audioCtx.resume();
+  soundOn = !soundOn;
+  const t = audioCtx.currentTime;
+  masterGain.gain.cancelScheduledValues(t);
+  masterGain.gain.setValueAtTime(masterGain.gain.value, t);
+  masterGain.gain.linearRampToValueAtTime(soundOn ? 0.085 : 0, t + 0.6);
+  updateSoundButtons();
+}
+
+function updateSoundButtons(){
+  const txt = '🔊 Âm thanh: ' + (soundOn ? 'Bật' : 'Tắt');
+  const b1 = document.getElementById('soundBtn');
+  const b2 = document.getElementById('soundBtn2');
+  if(b1) b1.textContent = txt;
+  if(b2) b2.textContent = soundOn ? '🔊' : '🔇';
+}
+
+/* =========================================================
+   6. HÌNH MINH HỌA SVG
+   ========================================================= */
+function person(x, y, s = 1, c = '#0a0a0d'){
+  return `<g transform="translate(${x},${y}) scale(${s})" fill="${c}">
+    <circle cx="0" cy="-30" r="8"/>
+    <path d="M-8 -22 Q0 -26 8 -22 L10 0 L-10 0 Z"/>
+    <rect x="-7" y="0" width="6" height="20" rx="2"/>
+    <rect x="1" y="0" width="6" height="20" rx="2"/>
+  </g>`;
+}
+
+function wallSVG(top = 190){
+  return `<rect x="0" y="${top}" width="600" height="${300 - top}" fill="#23232c"/>
+          <rect x="0" y="${top}" width="600" height="6" fill="#3c3c4a"/>
+          <rect x="0" y="${top + 6}" width="600" height="2" fill="#15151c"/>`;
+}
+
+function barbedSVG(top){
+  let s = `<path d="M0 ${top - 14} L600 ${top - 14}" stroke="#4a4a58" stroke-width="1.5" fill="none"/>`;
+  for(let x = 0; x <= 600; x += 24){
+    s += `<path d="M${x} ${top} L${x + 12} ${top - 14} L${x + 24} ${top}" stroke="#4a4a58" stroke-width="1" fill="none" opacity=".65"/>`;
+  }
+  return s;
+}
+
+function sceneSVG(kind){
+  const uid = 'sky' + (sceneCounter++);
+  const defs = `<defs>
+      <linearGradient id="${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#101521"/>
+        <stop offset="60%" stop-color="#252533"/>
+        <stop offset="100%" stop-color="#3a3a48"/>
+      </linearGradient>
+    </defs>`;
+  const sky = `<rect width="600" height="300" fill="url(#${uid})"/>`;
+  let body = '';
+
+  switch(kind){
+
+    case 'night-wall':
+      body = sky +
+        `<circle cx="470" cy="60" r="46" fill="#e8e6e1" opacity=".07"/>
+         <circle cx="470" cy="60" r="24" fill="#e8e6e1" opacity=".9"/>` +
+        wallSVG(190) + barbedSVG(190) +
+        `<rect x="392" y="140" width="7" height="50" fill="#3a3a48"/>
+         <rect x="380" y="134" width="31" height="8" rx="3" fill="#4a4a58"/>` +
+        person(140, 292, 1) + person(185, 292, 1.06) + person(520, 292, 0.95);
+      break;
+
+    case 'window':
+      body = `<rect width="600" height="300" fill="#0d0d13"/>` +
+        `<rect x="90" y="40" width="420" height="220" fill="url(#${uid})"/>` +
+        `<circle cx="410" cy="80" r="18" fill="#e8e6e1" opacity=".8"/>` +
+        `<rect x="90" y="175" width="420" height="85" fill="#23232c"/>` +
+        `<rect x="90" y="175" width="420" height="5" fill="#3c3c4a"/>` +
+        person(180, 260, 0.75) + person(400, 260, 0.7) +
+        `<rect x="82" y="32" width="436" height="236" fill="none" stroke="#2a2a34" stroke-width="16" rx="4"/>
+         <rect x="294" y="40" width="12" height="220" fill="#2a2a34"/>
+         <rect x="90" y="140" width="420" height="10" fill="#2a2a34"/>`;
+      break;
+
+    case 'factory':
+      body = sky +
+        `<rect x="60" y="110" width="46" height="90" fill="#1a1a22"/>
+         <rect x="150" y="140" width="130" height="60" fill="#1a1a22"/>
+         <rect x="330" y="130" width="80" height="70" fill="#1a1a22"/>` +
+        `<circle cx="83" cy="98" r="12" fill="#3a3a48" opacity=".55"/>
+         <circle cx="98" cy="82" r="9" fill="#3a3a48" opacity=".4"/>` +
+        wallSVG(200) +
+        person(250, 292, 0.95);
+      break;
+
+    case 'tunnel':
+      body = `<rect width="600" height="300" fill="#08080c"/>
+        <ellipse cx="300" cy="170" rx="200" ry="105" fill="#12121b"/>
+        <ellipse cx="300" cy="170" rx="170" ry="88" fill="#171722"/>
+        <path d="M300 168 L560 50 L580 268 Z" fill="#c9a227" opacity=".10"/>
+        <circle cx="300" cy="168" r="22" fill="#c9a227" opacity=".22"/>
+        <circle cx="300" cy="168" r="9" fill="#e8d48a" opacity=".95"/>` +
+        person(300, 292, 1.1, '#08080c') +
+        `<rect x="0" y="286" width="600" height="14" fill="#0a0a10"/>`;
+      break;
+
+    case 'checkpoint':
+      body = sky +
+        `<rect x="180" y="120" width="72" height="80" fill="#2c2c36"/>
+         <rect x="190" y="134" width="52" height="30" fill="#c9a227" opacity=".35"/>
+         <rect x="176" y="112" width="80" height="10" fill="#3c3c4a"/>` +
+        wallSVG(200) +
+        `<rect x="252" y="192" width="160" height="7" fill="#b5483d"/>
+         <rect x="252" y="152" width="9" height="46" fill="#3c3c4a"/>
+         <rect x="403" y="152" width="9" height="46" fill="#3c3c4a"/>` +
+        person(320, 292, 1.05) + person(360, 292, 0.95);
+      break;
+
+    case 'art':
+      body = sky +
+        `<circle cx="120" cy="62" r="22" fill="#e8e6e1" opacity=".18"/>` +
+        wallSVG(150) +
+        `<path d="M40 205 Q 100 168 160 205 T 280 205" stroke="#c9a227" stroke-width="5" fill="none" stroke-linecap="round"/>
+         <circle cx="365" cy="222" r="26" fill="none" stroke="#4a7bb5" stroke-width="5"/>
+         <path d="M420 245 L 452 192 L 484 245 Z" stroke="#b5483d" stroke-width="5" fill="none" stroke-linejoin="round"/>
+         <path d="M505 210 q 32 -34 64 0" stroke="#4a7c59" stroke-width="5" fill="none" stroke-linecap="round"/>
+         <path d="M60 255 l 24 -18 l 24 18" stroke="#9a4ab5" stroke-width="4" fill="none"/>
+         <circle cx="290" cy="250" r="14" fill="#c9a227" opacity=".5"/>` +
+        person(118, 292, 1) + person(520, 292, 1.08);
+      break;
+
+    case 'crowd':
+      body = sky +
+        `<circle cx="120" cy="58" r="20" fill="#e8e6e1" opacity=".85"/>
+         <circle cx="120" cy="58" r="40" fill="#e8e6e1" opacity=".06"/>` +
+        wallSVG(168) +
+        [50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550]
+          .map((x, i) => person(x, 300, 0.85 + (i % 3) * 0.09)).join('');
+      break;
+
+    default:
+      body = sky + wallSVG(190) + person(300, 292, 1);
+  }
+
+  return `<svg viewBox="0 0 600 300" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">${defs}${body}</svg>`;
+}
+
+/* =========================================================
+   7. TIỆN ÍCH HIỂN THỊ
+   ========================================================= */
+function tpl(s){
+  return (s || '').replace(/\{name\}/g, G ? G.name : 'bạn');
+}
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(el => {
+    el.classList.toggle('active', el.id === id);
+  });
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+function statsHTML(){
+  return STAT_META.map(m => {
+    const v = G.stats[m.key];
+    return `<div class="stat">${m.label}<span class="val">${v}</span>
+      <div class="bar"><div class="fill" style="width:${v}%;background:${m.color}"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function dotsHTML(total){
+  let html = '';
+  for(let i = 0; i < total; i++){
+    html += `<div class="dot ${i <= G.chapterIndex ? 'done' : ''}"></div>`;
+  }
+  return html;
+}
+
+function lessonHTML(items){
+  return items.map(it => `<div class="lesson-item"><h3>${it.h}</h3><p>${it.p}</p></div>`).join('');
+}
+
+/* =========================================================
+   8. LUỒNG GAME
+   ========================================================= */
+function startGame(){
+  const nameInput = document.getElementById('playerName');
+  const name = (nameInput.value || '').trim() || 'Người lạ';
+
+  G = {
+    name: name,
+    pathId: null,
+    chapterIndex: 0,
+    stats: {},
+    log: []
+  };
+
+  // Bật nhạc nền (cần tương tác người dùng)
+  initAudio();
+  if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  if(!soundOn) toggleSound();
+
+  showScreen('screen-paths');
+  renderPaths();
+}
+
+function renderPaths(){
+  document.getElementById('greetingTag').textContent = 'Chào ' + G.name;
+
+  const box = document.getElementById('pathList');
+  box.innerHTML = Object.values(PATHS).map(p => `
+    <button class="btn path-btn" onclick="choosePath('${p.id}')">
+      <div class="path-icon">${p.icon}</div>
+      <h3>${p.name}</h3>
+      <p class="muted" style="margin:6px 0 0;">${p.desc}</p>
+      <div class="tags">${p.tags.map(t => `<span class="tag">${t}</span>`).join('')}</div>
+    </button>
+  `).join('');
+}
+
+function choosePath(id){
+  G.pathId = id;
+  G.chapterIndex = 0;
+  G.stats = Object.assign({}, PATHS[id].start);
+  G.log = [];
+  showScreen('screen-game');
+  renderChapter();
+}
+
+function renderChapter(){
+  const path = PATHS[G.pathId];
+  const ch = path.chapters[G.chapterIndex];
+
+  document.getElementById('chapterTag').textContent =
+    `Chương ${G.chapterIndex + 1} / ${path.chapters.length}`;
+
+  document.getElementById('chapterTitle').textContent = ch.title;
+  document.getElementById('chapterText').textContent = tpl(ch.text);
+  document.getElementById('povCaption').textContent = tpl(ch.caption);
+  document.getElementById('povSvg').innerHTML = sceneSVG(ch.scene);
+
+  document.getElementById('progressDots').innerHTML = dotsHTML(path.chapters.length);
+  document.getElementById('statsBox').innerHTML = statsHTML();
+
+  const kb = document.getElementById('knowledgeBox');
+  if(ch.knowledge){
+    kb.style.display = 'block';
+    kb.innerHTML = `<strong>${ch.knowledge.t}</strong>${ch.knowledge.x}`;
+  }else{
+    kb.style.display = 'none';
+    kb.innerHTML = '';
+  }
+
+  const box = document.getElementById('choiceBox');
+  box.innerHTML = '';
+  ch.choices.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.className = 'btn';
+    b.textContent = tpl(c.label);
+    b.onclick = () => pickChoice(i);
+    box.appendChild(b);
+  });
+
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+function pickChoice(index){
+  const path = PATHS[G.pathId];
+  const ch = path.chapters[G.chapterIndex];
+  const choice = ch.choices[index];
+
+  // Áp dụng hiệu ứng
+  const deltas = {};
+  Object.keys(choice.effects || {}).forEach(k => {
+    const before = G.stats[k] ?? 50;
+    const after = clamp(before + choice.effects[k], 0, 100);
+    deltas[k] = after - before;
+    G.stats[k] = after;
+  });
+
+  G.log.push({chapter: ch.title, pick: choice.label});
+
+  // Hiển thị kết quả
+  const box = document.getElementById('choiceBox');
+  box.innerHTML = '';
+
+  const result = document.createElement('div');
+  result.className = 'result-box';
+  result.innerHTML = `<p>${tpl(choice.result)}</p>`;
+  box.appendChild(result);
+
+  const chips = Object.keys(deltas)
+    .filter(k => deltas[k] !== 0)
+    .map(k => {
+      const meta = STAT_META.find(m => m.key === k);
+      const up = deltas[k] > 0;
+      return `<span class="chip ${up ? 'up' : 'down'}">${meta.label} ${up ? '+' : ''}${deltas[k]}</span>`;
+    }).join('');
+
+  if(chips){
+    const dwrap = document.createElement('div');
+    dwrap.className = 'deltas';
+    dwrap.innerHTML = chips;
+    box.appendChild(dwrap);
+  }
+
+  const btn = document.createElement('button');
+  btn.className = 'btn primary';
+  const isLast = G.chapterIndex >= path.chapters.length - 1;
+  btn.textContent = isLast ? 'Xem kết cục →' : 'Tiếp tục →';
+  btn.onclick = nextChapter;
+  box.appendChild(btn);
+
+  document.getElementById('statsBox').innerHTML = statsHTML();
+}
+
+function nextChapter(){
+  const path = PATHS[G.pathId];
+  G.chapterIndex++;
+
+  if(G.chapterIndex >= path.chapters.length){
+    showEnding();
+  }else{
+    renderChapter();
+  }
+}
+
+function showEnding(){
+  const path = PATHS[G.pathId];
+
+  let ending = path.endings[path.endings.length - 1];
+  for(const e of path.endings){
+    if(e.cond(G.stats)){ ending = e; break; }
+  }
+
+  const badge = document.getElementById('fateBadge');
+  badge.textContent = ending.badge;
+  badge.className = 'fate-badge ' + ending.cls;
+
+  document.getElementById('endingTitle').textContent = ending.title;
+  document.getElementById('endingCard').textContent = tpl(ending.card);
+  document.getElementById('endingStats').innerHTML = statsHTML();
+  document.getElementById('finalQuote').textContent = '“' + ending.quote + '”';
+  document.getElementById('finalSub').textContent = `— ${G.name}, ${path.name}`;
+
+  document.getElementById('lessonBox').innerHTML  = lessonHTML(path.lesson);
+  document.getElementById('vietnamBox').innerHTML = lessonHTML(SHARED.vietnam);
+  document.getElementById('todayBox').innerHTML   = lessonHTML(SHARED.today);
+
+  document.getElementById('questionList').innerHTML =
+    SHARED.questions.map(q => `<li>${q}</li>`).join('');
+
+  document.getElementById('logBox').innerHTML = G.log.map((l, i) => `
+    <div class="row">
+      <strong>${i + 1}. ${l.chapter}</strong><br>
+      <span class="pick">→ ${l.pick}</span>
+    </div>
+  `).join('');
+
+  showScreen('screen-ending');
+}
+
+function restartGame(){
+  showScreen('screen-paths');
+  renderPaths();
+}
+
+/* =========================================================
+   9. KHỞI TẠO
+   ========================================================= */
+document.getElementById('playerName').addEventListener('keydown', e => {
+  if(e.key === 'Enter') startGame();
+});
+</script>
+</body>
+</html>
